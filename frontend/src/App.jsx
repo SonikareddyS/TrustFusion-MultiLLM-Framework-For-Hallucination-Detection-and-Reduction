@@ -1,22 +1,26 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import History from './pages/History'
 import Evaluation from './pages/Evaluation'
 
-export default function App() {
-  const [user, setUser] = useState(null)
-  const [page, setPage] = useState('login')
-
-  useEffect(() => {
+function getInitialUser() {
+  try {
     const savedUser = localStorage.getItem('user')
     const token = localStorage.getItem('token')
     if (savedUser && token) {
-      setUser(JSON.parse(savedUser))
-      setPage('dashboard')
+      return JSON.parse(savedUser)
     }
-  }, [])
+  } catch {
+    // ignore invalid JSON
+  }
+  return null
+}
+
+export default function App() {
+  const [user, setUser] = useState(getInitialUser)
+  const [page, setPage] = useState(() => (getInitialUser() ? 'dashboard' : 'login'))
 
   const handleLogin = (userData) => {
     setUser(userData)
@@ -56,13 +60,11 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white">
-      <Dashboard
-        user={user}
-        onLogout={handleLogout}
-        onShowHistory={() => setPage('history')}
-        onShowEvaluation={() => setPage('evaluation')}
-      />
-    </div>
+    <Dashboard
+      user={user}
+      onLogout={handleLogout}
+      onShowHistory={() => setPage('history')}
+      onShowEvaluation={() => setPage('evaluation')}
+    />
   )
 }

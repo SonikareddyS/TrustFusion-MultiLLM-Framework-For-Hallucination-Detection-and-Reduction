@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import axios from 'axios'
 
-const API_BASE = 'http://localhost:8000'
+const API_BASE = ''
 
 export default function Register({ onLogin, switchToLogin }) {
   const [username, setUsername] = useState('')

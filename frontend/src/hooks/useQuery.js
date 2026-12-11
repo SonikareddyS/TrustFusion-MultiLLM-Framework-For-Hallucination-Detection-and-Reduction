@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 
-const API_BASE = 'http://localhost:8000'
+const API_BASE = ''
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem('token')
@@ -10,6 +10,7 @@ const getAuthHeaders = () => {
 
 export default function useQuery() {
   const [result, setResult] = useState(null)
+  const [isSavedSnapshot, setIsSavedSnapshot] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
@@ -17,13 +18,13 @@ export default function useQuery() {
 
   useEffect(() => {
     if (!loading) return
-    const timer = setInterval(() => setElapsedSeconds(value => value + 1), 1000)
+    const timer = setInterval(() => setElapsedSeconds((value) => value + 1), 1000)
     return () => clearInterval(timer)
   }, [loading])
 
   useEffect(() => () => controllerRef.current?.abort(), [])
 
-  const submitQuery = async (query, enabledModels) => {
+  const submitQuery = async (query, enabledModels, routingMode = 'balanced', options = {}) => {
     if (controllerRef.current) return
     if (!enabledModels.length) {
       setError('Select at least one model.')
@@ -34,6 +35,7 @@ export default function useQuery() {
     setLoading(true)
     setElapsedSeconds(0)
     setError(null)
+    setIsSavedSnapshot(false)
     setResult(null)
 
     try {
@@ -42,19 +44,25 @@ export default function useQuery() {
         {
           query,
           enabled_models: enabledModels,
+          routing_mode: routingMode,
+          bypass_cache: Boolean(options.bypassCache),
           use_rag: true,
         },
-        { headers: getAuthHeaders(), timeout: 85000, signal: controller.signal }
+        { headers: getAuthHeaders(), timeout: 85000, signal: controller.signal },
       )
       setResult(response.data)
     } catch (err) {
       const detail = err.response?.data?.detail
       setError(
-        axios.isCancel(err) ? 'Query cancelled.' :
-        err.code === 'ECONNABORTED' ? 'Query timed out. A model or evidence source was too slow; please retry.' :
-        typeof detail === 'string' ? detail :
-        Array.isArray(detail) ? detail.map((issue) => issue.msg || 'Invalid query').join('; ') :
-        'Something went wrong. Is the backend running?'
+        axios.isCancel(err)
+          ? 'Query cancelled.'
+          : err.code === 'ECONNABORTED'
+            ? 'Query timed out. A model or evidence source was too slow; please retry.'
+            : typeof detail === 'string'
+              ? detail
+              : Array.isArray(detail)
+                ? detail.map((issue) => issue.msg || 'Invalid query').join('; ')
+                : 'Something went wrong. Is the backend running?',
       )
     } finally {
       controllerRef.current = null
@@ -62,9 +70,43 @@ export default function useQuery() {
     }
   }
 
+  const loadSavedResult = async (historyId) => {
+    if (loading) return
+    setLoading(true)
+    setError(null)
+    try {
+      const response = await axios.get(`${API_BASE}/api/history/${historyId}`, {
+        headers: getAuthHeaders(),
+        timeout: 15000,
+      })
+      setResult(response.data)
+      setIsSavedSnapshot(true)
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Could not load saved evaluation snapshot.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const clearResult = () => {
+    setResult(null)
+    setError(null)
+    setIsSavedSnapshot(false)
+  }
+
   const cancelQuery = () => controllerRef.current?.abort()
 
-  return { result, loading, error, submitQuery, elapsedSeconds, cancelQuery }
+  return {
+    result,
+    isSavedSnapshot,
+    loading,
+    error,
+    submitQuery,
+    loadSavedResult,
+    clearResult,
+    elapsedSeconds,
+    cancelQuery,
+  }
 }
 
 export { getAuthHeaders, API_BASE }

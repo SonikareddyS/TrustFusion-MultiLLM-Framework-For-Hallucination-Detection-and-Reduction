@@ -1,0 +1,5 @@
+{
+  "name": "TrustFusion",
+  "description": "Trust-Aware Multi-LLM Framework for Hallucination Detection and Reduction.",
+  "requestFramePermissions": []
+}
